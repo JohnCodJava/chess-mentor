@@ -204,7 +204,10 @@
     renderBoard();}
   function setupEvents(){
     $('topic').addEventListener('change',e=>{state.topic=e.target.value;resetCurrent();});
-    $('focus-back').addEventListener('click',()=>{state.focusPending=false;state.focusMove=null;state.selected=null;$('focus-modal').classList.add('hidden');render();});document.querySelectorAll('[data-mode]').forEach(btn=>btn.addEventListener('click',()=>changeMode(btn.dataset.mode)));
+    $('focus-back').addEventListener('click',()=>{state.focusPending=false;state.focusMove=null;state.selected=null;$('focus-modal').classList.add('hidden');render();});
+    document.querySelectorAll('.sidebar button[data-mode]').forEach(button=>{
+      button.addEventListener('click',()=>changeMode(button.dataset.mode));
+    });
     $('home-link').addEventListener('click',e=>{e.preventDefault();changeMode('tactic');});
     $('sound-btn').addEventListener('click',()=>{state.voice=!state.voice;$('sound-btn').textContent=state.voice?'🔊':'🔇';$('sound-btn').setAttribute('aria-pressed',String(state.voice));$('sound-btn').setAttribute('aria-label',state.voice?'Выключить голос':'Включить голос');try{localStorage.setItem('chess-mentor-sound',state.voice?'on':'off');}catch{}if(!state.voice)MentorVoice.stop();if(state.voice)announce('Голосовые подсказки включены.');});
     $('repeat-btn').addEventListener('click',()=>announce(state.currentMessage||'Привет! Я рядом, если нужна подсказка.',true));

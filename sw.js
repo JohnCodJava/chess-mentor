@@ -1,6 +1,6 @@
 importScripts('./voice.js');
 const PREFIX = 'mentor:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'tablet-1';
+const CACHE = PREFIX + 'tablet-2';
 const pieces = ['w','b'].flatMap(side => [...'kqrbnp'].map(type => './pieces/'+side+type+'.png'));
 const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
 self.addEventListener('install', e => e.waitUntil((async()=>{
