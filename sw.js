@@ -1,8 +1,8 @@
 importScripts('./voice.js');
 const PREFIX = 'mentor:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'tablet-2';
+const CACHE = PREFIX + 'plans-1';
 const pieces = ['w','b'].flatMap(side => [...'kqrbnp'].map(type => './pieces/'+side+type+'.png'));
-const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
+const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./plans.js','./plan-menu.js','./plan-voice.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
 self.addEventListener('install', e => e.waitUntil((async()=>{
   const cache = await caches.open(CACHE);
   await cache.addAll(files.map(path => new Request(path,{cache:'reload'})));

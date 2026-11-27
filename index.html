@@ -27,6 +27,7 @@
       <nav class="sidebar" aria-label="Режимы игры">
         <div class="nav-label">МОИ ЗАНЯТИЯ</div>
         <button class="nav-item active" data-mode="tactic"><span class="nav-emoji">🎯</span><span><strong>Задачи</strong><small>Найди хороший ход</small></span></button>
+        <button class="nav-item" data-mode="plan"><span class="nav-emoji" aria-hidden="true">♟</span><span><strong>Планы</strong></span></button>
         <button class="nav-item" data-mode="detective"><span class="nav-emoji">🔎</span><span><strong>Детектив</strong><small>Замечай угрозы</small></span></button>
         <button class="nav-item" data-mode="knight"><span class="nav-emoji">♞</span><span><strong>Конь-путешественник</strong><small>Тренируй маршруты</small></span></button>
         <button class="nav-item" data-mode="game"><span class="nav-emoji">♟</span><span><strong>Партия</strong><small>Играй с тренером</small></span></button>
@@ -36,10 +37,14 @@
       </nav>
 
       <section class="workspace" aria-label="Учебная шахматная доска">
+        <section id="plan-catalog" class="hidden" aria-labelledby="plan-heading">
+          <header class="plan-header"><h1 id="plan-heading">Планы на партию</h1><span id="plan-progress"></span></header>
+          <div id="plan-chapters"></div>
+        </section>
         <div id="playing-area">
           <div class="lesson-heading">
             <div><span class="eyebrow" id="mode-eyebrow">УРОК 1 · ТАКТИКА</span><h1 id="lesson-title">Мат в один ход</h1><p id="lesson-subtitle">Найди ход, который принесёт победу.</p></div>
-            <div class="lesson-tools"><label id="topic-label"><span class="visually-hidden">Тема заданий</span><select id="topic"><option value="mate">Мат в один</option><option value="fork">Вилка</option><option value="save">Защита</option><option value="castle">Рокировка</option></select></label><div class="lesson-chip"><span class="chip-dot"></span><span id="task-counter">№ 1</span></div></div>
+            <div class="lesson-tools"><button type="button" hidden id="plan-list-btn">Все уроки</button><label id="topic-label"><span class="visually-hidden">Тема заданий</span><select id="topic"><option value="mate">Мат в один</option><option value="fork">Вилка</option><option value="save">Защита</option><option value="castle">Рокировка</option></select></label><div class="lesson-chip"><span class="chip-dot"></span><span id="task-counter">№ 1</span></div></div>
           </div>
           <div class="board-card">
             <div class="board-topline"><span id="board-topline">Ход белых</span><span id="clock-indicator">Без спешки 🌿</span></div>
@@ -88,6 +93,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="engine.js"></script>
   <script src="lessons.js"></script>
+  <script src="plans.js"></script>
+  <script src="plan-menu.js"></script>
+  <script src="plan-voice.js"></script>
   <script src="voice.js"></script>
   <script src="app.js"></script>
 </body>

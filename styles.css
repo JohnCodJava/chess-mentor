@@ -81,3 +81,22 @@ body[data-mode="parent"] .workspace{grid-column:1/-1;max-width:760px;margin:auto
   .coach-heading,.progress-card{display:none}
   .coach-card{padding:9px}.coach-avatar{width:44px;height:44px;margin:0 auto}.coach-avatar>span:first-child{font-size:32px}
 }
+
+body.catalog-open .workspace{grid-column:1/-1;max-width:850px;margin:auto}
+body.catalog-open .coach-column{display:none}
+.plan-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 16px}
+.plan-header h1{margin:0;font-size:clamp(23px,3vw,32px)}
+#plan-progress{color:#386448;font-weight:700}
+#plan-chapters details{margin-bottom:8px;border:1px solid #c6d7c9;border-radius:14px;background:var(--surface);overflow:hidden}
+#plan-chapters summary{padding:15px;font-weight:bold;color:#264e38;cursor:pointer}
+#plan-chapters button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 16px;text-align:left;background:transparent;border:none;border-top:1px solid #e3ebe1;color:var(--ink)}
+#plan-chapters button:hover,#plan-chapters button:focus-visible{background:#e6f1e6}
+.plan-number{display:grid;place-items:center;min-width:28px;height:28px;color:#386448;background:#edf2e6;border-radius:8px;font-size:14px}
+.plan-check{margin-inline-start:auto;color:var(--forest)}
+#plan-list-btn{border:1px solid #b7cbb9;background:var(--surface);color:var(--forest);padding:8px;border-radius:9px;white-space:nowrap}
+body[data-mode="plan"] .lesson-heading>div:first-child{min-width:0}
+@media (orientation:portrait){body[data-mode="plan"] .board-frame{width:min(100%,max(185px,calc(var(--vh) - 445px)))}}
+.square.open-diagonal{box-shadow:inset 0 0 0 3px rgba(32,105,75,.72)}
+@media (orientation:landscape) {
+  body[data-mode="plan"] .board-frame{width:min(100%,max(155px,calc(var(--vh) - 345px)))}
+}

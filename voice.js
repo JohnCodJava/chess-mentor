@@ -140,7 +140,7 @@
   "audio/37e35d2857d4.mp3": 5616,
   "audio/b2a3b4634722.mp3": 7758
 };
-  function durationMs(message) { return durations[clips[message]] || 0; }
+  function durationMs(message) { return durations[clips[message]] || self.PlanVoice?.durationMs(message) || 0; }
   let player;
   let generation = 0;
   function stop() {
@@ -151,9 +151,10 @@
   async function play(message) {
     stop();
     const request = generation;
-    if (clips[message]) {
+    const source = clips[message] || self.PlanVoice?.source(message);
+    if (source) {
       if (!player) player = new Audio();
-      player.src = clips[message];
+      player.src = source;
       try {
         await player.play();
         return true;

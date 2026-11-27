@@ -5,10 +5,10 @@
   
   const pieceNames={p:'пешка',n:'конь',b:'слон',r:'ладья',q:'ферзь',k:'король'};
   const $=id=>document.getElementById(id);
-  const modes={tactic:{eyebrow:'УЧИМСЯ НАХОДИТЬ ХОД',counter:'ЗАДАНИЕ'},detective:{eyebrow:'СМОТРИ ВНИМАТЕЛЬНО',counter:'РАССЛЕДОВАНИЕ'},knight:{eyebrow:'УПРАЖНЕНИЯ С ФИГУРАМИ',counter:'МАРШРУТ'},game:{eyebrow:'ПАРТИЯ С ТРЕНЕРОМ',counter:'ИГРА'},parent:{eyebrow:'РОДИТЕЛЬСКАЯ ПАНЕЛЬ',counter:'ПРОГРЕСС'}};
+  const modes={plan:{eyebrow:'ПЛАНЫ НА ПАРТИЮ'},tactic:{eyebrow:'УЧИМСЯ НАХОДИТЬ ХОД',counter:'ЗАДАНИЕ'},detective:{eyebrow:'СМОТРИ ВНИМАТЕЛЬНО',counter:'РАССЛЕДОВАНИЕ'},knight:{eyebrow:'УПРАЖНЕНИЯ С ФИГУРАМИ',counter:'МАРШРУТ'},game:{eyebrow:'ПАРТИЯ С ТРЕНЕРОМ',counter:'ИГРА'},parent:{eyebrow:'РОДИТЕЛЬСКАЯ ПАНЕЛЬ',counter:'ПРОГРЕСС'}};
   const initialStats=()=>({solved:0,attempts:0,errors:0,streak:0,bestStreak:0,completed:[],topics:{}});
   function restoreStats(){try{const data=JSON.parse(localStorage.getItem('chess-mentor-stats')||'null');return data?{...initialStats(),...data,completed:Array.isArray(data.completed)?data.completed:[],topics:data.topics||{}}:initialStats();}catch{return initialStats();}}
-  const state={mode:'tactic',indices:{tactic:1,detective:1,knight:1},lessons:{},topic:'mate',engine:null,selected:null,knightSquare:'b1',knightMoves:0,knightTrail:[],lastMove:null,arrow:null,solved:false,busy:false,attemptsOnTask:0,hints:0,quickMistakes:0,focusPending:false,pendingMove:null,focusMove:null,voice:true,currentMessage:'',botTimer:null,noticeTimer:null,stats:restoreStats(),lastTaskStart:Date.now(),lastAttemptTime:0,taskVersion:0};
+  const state={mode:'tactic',planIndex:0,planStep:null,indices:{tactic:1,detective:1,knight:1},lessons:{},topic:'mate',engine:null,selected:null,knightSquare:'b1',knightMoves:0,knightTrail:[],lastMove:null,arrow:null,solved:false,busy:false,attemptsOnTask:0,hints:0,quickMistakes:0,focusPending:false,pendingMove:null,focusMove:null,voice:true,currentMessage:'',botTimer:null,noticeTimer:null,stats:restoreStats(),lastTaskStart:Date.now(),lastAttemptTime:0,taskVersion:0};
   try{state.voice=localStorage.getItem('chess-mentor-sound')!=='off';}catch{}
   function saveStats(){try{localStorage.setItem('chess-mentor-stats',JSON.stringify(state.stats));}catch{}}
   function announce(msg,speak=true){
@@ -22,12 +22,13 @@
     return state.voice?Math.max(minimum,MentorVoice.durationMs(msg)+180):minimum;
   }
   function task(){
+    if(state.mode==='plan')return state.planStep || Plans[state.planIndex];
     if(!['knight','tactic','detective'].includes(state.mode))return null;
     const key=state.mode==='tactic'?state.topic:state.mode;
     return state.lessons[key] ||= Lessons.create(key);
   }
   function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>t.classList.remove('show'),2300);}
-  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.quickMistakes=0;state.focusPending=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
+  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.planStep=null;state.quickMistakes=0;state.focusPending=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
     if(state.mode==='game'){state.engine=new ChessBoard();}
     else if(state.mode==='knight'){const t=task();state.engine=null;state.knightSquare=t.start;state.knightMoves=0;state.knightTrail=[t.start];}
     else if(task())state.engine=new ChessBoard(task().fen);
@@ -38,10 +39,35 @@
     render();}
   function changeMode(mode){if(!modes[mode])return;state.mode=mode;document.body.dataset.mode=mode;document.querySelectorAll('.nav-item').forEach(el=>{el.classList.toggle('active',el.dataset.mode===mode);el.setAttribute('aria-current',el.dataset.mode===mode?'page':'false');});
     $('playing-area').classList.toggle('hidden',mode==='parent');$('parent-area').classList.toggle('hidden',mode!=='parent');
+    $('plan-catalog').classList.add('hidden');
+    document.body.classList.remove('catalog-open');
+    if(mode==='plan'){openPlanMenu();return;}
     if(mode==='parent'){MentorVoice.stop();clearTimeout(state.botTimer);renderParent();announce('Здесь взрослые могут посмотреть, как идут тренировки.',false);return;}
     resetCurrent(true);
   }
-  function nextTask(){if(state.mode==='game'){resetCurrent();return;}if(state.mode==='parent')return;delete state.lessons[state.mode==='tactic'?state.topic:state.mode];state.indices[state.mode]++;resetCurrent();}
+  function openPlanMenu(){
+    clearTimeout(state.botTimer);
+    state.taskVersion++;
+    state.focusMove=null;
+    $('focus-modal').classList.add('hidden');
+    MentorVoice.stop();
+    document.body.classList.add('catalog-open');
+    $('plan-catalog').classList.remove('hidden');
+    $('playing-area').classList.add('hidden');
+    PlanMenu.render(state.planIndex,state.stats.completed,openPlan);
+  }
+  function openPlan(index){
+    state.planIndex=index;
+    document.body.classList.remove('catalog-open');
+    $('plan-catalog').classList.add('hidden');
+    $('playing-area').classList.remove('hidden');
+    resetCurrent();
+    window.scrollTo(0,0);
+  }
+  function nextTask(){if(state.mode==='plan'){
+      if(state.planIndex+1===Plans.length)openPlanMenu();else openPlan(state.planIndex+1);
+      return;
+    }if(state.mode==='game'){resetCurrent();return;}if(state.mode==='parent')return;delete state.lessons[state.mode==='tactic'?state.topic:state.mode];state.indices[state.mode]++;resetCurrent();}
   function getKnightMoves(square){const idx=sqIndex(square),r=Math.floor(idx/8),c=idx%8;return [[-2,-1],[-2,1],[2,-1],[2,1],[-1,-2],[1,-2],[-1,2],[1,2]].map(([dr,dc])=>[r+dr,c+dc]).filter(([rr,cc])=>rr>=0&&rr<8&&cc>=0&&cc<8).map(([rr,cc])=>sqName(rr*8+cc));}
   function sqPiece(square){return state.mode==='knight'?(square===state.knightSquare?'wn':null):state.engine?.get(square)||null;}
   function validDestinations(){if(!state.selected)return [];
@@ -56,6 +82,7 @@
       const r=Math.floor(i/8),c=i%8,square=sqName(i),p=sqPiece(square);
       const btn=document.createElement('button');btn.type='button';btn.className='square '+((r+c)%2?'dark':'light');btn.dataset.square=square;
       btn.setAttribute('aria-label',`${square}${p?' — '+(p[0]==='w'?'белая ':'чёрная ')+pieceNames[p[1]]:''}`);
+      if(state.mode==='plan'&&!state.solved&&!state.selected&&state.planStep?.opened?.includes(square))btn.classList.add('open-diagonal');
       if(state.selected===square)btn.classList.add('selected');
       if(destinations.includes(square))btn.classList.add(p?'capture-possible':'possible');
       if(state.mode==='knight'&&square===task().goal)btn.classList.add('goal-square');
@@ -74,15 +101,23 @@
     $('lesson-title').textContent=mode==='game'?'Моя шахматная партия':t.title;
     $('lesson-subtitle').textContent=mode==='game'?'Ты играешь белыми. Побеждай с умом, а не со спешкой.':t.desc;
     $('task-counter').textContent=mode==='game'?'Партия':'№ '+state.indices[mode];
+    $('plan-list-btn').hidden=mode!=='plan';
+    if(mode==='plan'){
+      $('mode-eyebrow').textContent=PlanMenu.chapterName(state.planIndex);
+      $('lesson-title').textContent=Plans[state.planIndex].title;
+      $('task-counter').textContent=(state.planIndex+1)+' / '+Plans.length;
+    }
     $('topic-label').hidden=mode!=='tactic';
     $('board-topline').textContent=mode==='knight'?'Конь делает прыжок':mode==='detective'?'Найди фигуру под ударом':state.solved?'Отличная работа!':state.engine?.turn==='w'?'Твой ход · белые':'Ход соперника · чёрные';
     $('clock-indicator').textContent=mode==='knight'?`Прыжков: ${state.knightMoves}`:state.solved?'⭐ Задание решено':'Без спешки 🌿';
     $('position-caption').textContent=mode==='detective'?'Нажми на фигуру под угрозой':mode==='knight'?'Нажми на коня, затем на новую клетку':state.solved?'Здорово! Можно идти дальше.':'Нажми на фигуру, затем на клетку';
     $('next-btn').textContent=mode==='game'?(state.pendingMove?'Всё равно сходить':'Новая партия'):state.solved?'Следующее задание':'Другое задание';
+    if(mode==='plan')$('next-btn').textContent=state.planIndex+1===Plans.length?'К списку уроков':'Следующий урок';
     $('reset-btn').textContent=mode==='game'?'↺ Новая партия':'↺ Начать заново';
     $('next-btn').disabled=mode==='game'&&state.busy;
     $('hint-btn').disabled=state.solved||mode==='game'&&state.engine?.turn==='b';
     $('show-btn').disabled=mode==='game'&&!state.pendingMove&&state.engine?.turn==='b';
+    if(mode==='plan'&&state.busy){$('hint-btn').disabled=true;$('show-btn').disabled=true;}
     renderBoard();renderProgress();}
   function renderProgress(){
     $('star-count').textContent=state.stats.solved;
@@ -92,12 +127,17 @@
   function renderParent(){const st=state.stats;$('stat-solved').textContent=st.solved;$('stat-attempts').textContent=st.attempts;$('stat-errors').textContent=st.errors;$('stat-streak').textContent=st.bestStreak;
     const topics=Object.entries(st.topics||{}).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([topic,n])=>`${topic}: ${n}`);
     $('parent-summary').textContent=topics.length?`Выполнено по темам — ${topics.join('; ')}. Ошибки — повод потренироваться, а не оценка способностей.`:'Пока заданий не решено. Для начала попробуйте «Детектива» и «Мат в один».';renderProgress();}
-  function topicFor(){return state.mode==='knight'?'Конь':state.mode==='detective'?'Внимательность':(task().tag==='МАТ В ОДИН'?'Мат в один':task().tag==='ВИЛКА'?'Вилки':task().tag==='ЗАЩИТА'?'Защита':'Рокировка');}
+  function topicFor(){if(state.mode==='plan')return 'Планы · '+PlanMenu.chapterName(state.planIndex);return state.mode==='knight'?'Конь':state.mode==='detective'?'Внимательность':(task().tag==='МАТ В ОДИН'?'Мат в один':task().tag==='ВИЛКА'?'Вилки':task().tag==='ЗАЩИТА'?'Защита':'Рокировка');}
   function recordAttempt(correct){state.stats.attempts++;if(!correct){state.stats.errors++;state.stats.streak=0;state.attemptsOnTask++;
       if(state.lastAttemptTime&&Date.now()-state.lastAttemptTime<4500)state.quickMistakes++;else state.quickMistakes=1;state.lastAttemptTime=Date.now();if(state.quickMistakes>=2){state.focusPending=true;state.quickMistakes=0;}
     }else{state.stats.solved++;state.stats.streak++;state.stats.bestStreak=Math.max(state.stats.bestStreak,state.stats.streak);const topic=topicFor();state.stats.topics[topic]=(state.stats.topics[topic]||0)+1;state.quickMistakes=0;}
     saveStats();renderProgress();}
-  function completed(msg){state.solved=true;state.selected=null;state.arrow=null;recordAttempt(true);announce(msg);render();}
+  function completed(msg){
+    if(state.mode==='plan'){
+      const id='plan-'+(state.planIndex+1);
+      if(!state.stats.completed.includes(id))state.stats.completed.push(id);
+    }
+    state.solved=true;state.selected=null;state.arrow=null;recordAttempt(true);announce(msg);render();}
   function handleSquare(square){if(state.busy||state.solved||state.mode==='parent')return;
     if(state.mode==='detective'){if(sqPiece(square)?.[0]==='w'){if(square===task().target){state.arrow=null;completed(task().success);}else{recordAttempt(false);announce(state.attemptsOnTask===1?'Пока не она. Посмотри, по каким клеткам может ходить чёрная фигура.':task().hint2);render();}}else toast('Выбери белую фигуру');return;}
     if(state.mode==='knight'){if(!state.selected){if(square===state.knightSquare){state.selected=square;renderBoard();}else toast('Сначала нажми на коня');return;}
@@ -117,8 +157,42 @@
     attemptMove(from,square);
   }
   
+  function scriptedMove(uci){
+    return state.engine.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});
+  }
+  function planMove(key,before){
+    const step=task();
+    const branch=step.branches?.[key];
+    const trap=step.trap?.move===key?step.trap:null;
+    if(step.answers.includes(key)&&!branch){completed(step.success);return;}
+    state.busy=true;
+    if(branch)announce(step.success);else recordAttempt(false);
+    render();
+    if(!trap&&!branch){
+      announce(state.attemptsOnTask===1?step.hint1:step.hint2);
+      state.botTimer=setTimeout(()=>{
+        state.engine.load(before);state.busy=false;state.lastMove=null;render();
+      },700);
+      return;
+    }
+    state.botTimer=setTimeout(()=>{
+      const next=branch||trap;
+      state.lastMove=scriptedMove(next.reply);
+      if(branch){
+        state.planStep=branch;
+        state.busy=false;state.hints=0;state.attemptsOnTask=0;
+        announce(branch.desc);render();return;
+      }
+      announce(trap.message);render();
+      state.botTimer=setTimeout(()=>{
+        state.engine.load(before);state.lastMove=null;state.busy=false;
+        announce(step.desc,false);render();
+      },readingTime(2200,trap.message));
+    },branch?readingTime(1000,step.success):650);
+  }
   function attemptMove(from,to){state.selected=null;state.arrow=null;const before=state.engine.fen();const result=state.engine.move({from,to,promotion:'q'});if(!result){render();return;}
     state.lastMove={from,to};
+    if(state.mode==='plan'){planMove(from+to,before);return;}
     if(state.mode==='game'){state.pendingMove=null;gameMove(result,before);return;}
     const t=task();const key=from+to;
     let success=t.kind==='save'?result.from===t.from&&result.to!==t.from&&
@@ -196,13 +270,15 @@
       if(safer){state.arrow={from:sqName(safer.from),to:sqName(safer.to)};announce('Это один из возможных ходов. Важно проверить ответ соперника.');renderBoard();}return;
     }
     const t=task();if(!t||state.solved)return;
-    if(state.mode==='detective'){state.arrow={from:t.target,to:t.target};announce('Посмотри на выделенную клетку.');}
+    if(state.mode==='plan'){const move=t.answers[0];state.arrow={from:move.slice(0,2),to:move.slice(2,4)};announce(t.hint2);}
+    else if(state.mode==='detective'){state.arrow={from:t.target,to:t.target};announce('Посмотри на выделенную клетку.');}
     else if(state.mode==='knight'){
       const next=Lessons.route(state.knightSquare,t.goal)[1];
       state.arrow={from:state.knightSquare,to:next};announce('Посмотри, как конь может прыгнуть буквой «Г».');
     }else{state.arrow={from:t.from,to:t.to};announce('Посмотри на стрелку. Теперь попробуй повторить ход самостоятельно.');}
     renderBoard();}
   function setupEvents(){
+    $('plan-list-btn').addEventListener('click',openPlanMenu);
     $('topic').addEventListener('change',e=>{state.topic=e.target.value;resetCurrent();});
     $('focus-back').addEventListener('click',()=>{state.focusPending=false;state.focusMove=null;state.selected=null;$('focus-modal').classList.add('hidden');render();});
     document.querySelectorAll('.sidebar button[data-mode]').forEach(button=>{
