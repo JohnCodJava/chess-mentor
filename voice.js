@@ -143,37 +143,114 @@
   function durationMs(message) { return durations[clips[message]] || self.PlanVoice?.durationMs(message) || 0; }
   let player;
   let generation = 0;
+  let releaseTimer = null;
+  let safetyTimer = null;
+  let busy = false;
+  let phase = 'idle';
+  let onBusy = null;
+
+  function signal(locked, nextPhase) {
+    if (busy === locked && phase === nextPhase) return;
+    busy = locked;
+    phase = nextPhase;
+    if (onBusy) onBusy(busy, phase);
+  }
+  function cancelTimers() {
+    clearTimeout(releaseTimer);
+    clearTimeout(safetyTimer);
+    releaseTimer = null;
+    safetyTimer = null;
+  }
   function stop() {
     generation++;
-    if (player) player.pause();
-    if (self.speechSynthesis) self.speechSynthesis.cancel();
-  }
-  async function play(message) {
-    stop();
-    const request = generation;
-    const source = clips[message] || self.PlanVoice?.source(message);
-    if (source) {
-      if (!player) player = new Audio();
-      player.src = source;
-      try {
-        await player.play();
-        return true;
-      } catch (error) {
-        if (request !== generation || error.name === 'AbortError') return false;
-      }
+    cancelTimers();
+    if (player) {
+      player.onended = null;
+      player.onerror = null;
+      player.pause();
     }
+    if (self.speechSynthesis) self.speechSynthesis.cancel();
+    signal(false, 'idle');
+  }
+  // Release input only after the actual audio/TTS end and two quiet seconds.
+  function finished(token) {
+    if (token !== generation) return;
+    clearTimeout(safetyTimer);
+    signal(true, 'cooldown');
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(() => {
+      if (token === generation) signal(false, 'idle');
+    }, 2000);
+  }
+  function systemSpeech(message, token) {
+    if (token !== generation) return false;
     if (self.speechSynthesis && self.SpeechSynthesisUtterance) {
       const ru = self.speechSynthesis.getVoices().find(voice => /^ru/i.test(voice.lang));
       if (ru) {
-        const speech = new SpeechSynthesisUtterance(message);
+        const speech = new self.SpeechSynthesisUtterance(message);
         speech.lang = 'ru-RU';
         speech.voice = ru;
         speech.rate = .93;
-        self.speechSynthesis.speak(speech);
-        return true;
+        speech.onend = () => finished(token);
+        speech.onerror = () => { if (token === generation) finished(token); };
+        signal(true, 'speaking');
+        // Some Android speech engines omit both completion and error callbacks.
+        safetyTimer = setTimeout(() => {
+          if (token !== generation || phase !== 'speaking') return;
+          self.speechSynthesis.cancel();
+          finished(token);
+        }, Math.max(30000, message.length * 240 + 12000));
+        try { self.speechSynthesis.speak(speech); return true; }
+        catch (error) { signal(false, 'idle'); }
       }
     }
+    signal(false, 'idle');
     return false;
   }
-  self.MentorVoice = {play, stop, durationMs, files:Object.values(clips)};
+  async function play(message) {
+    stop();
+    const token = generation;
+    const source = clips[message] || self.PlanVoice?.source(message);
+    if (!source) return systemSpeech(message, token);
+
+    if (!player) player = new Audio();
+    signal(true, 'speaking');
+    let triedFallback = false;
+    const fallback = () => {
+      if (token !== generation || triedFallback) return false;
+      triedFallback = true;
+      clearTimeout(safetyTimer);
+      return systemSpeech(message, token);
+    };
+    player.onended = () => finished(token);
+    player.onerror = fallback;
+    player.src = source;
+    // On Android an interrupted media element may never fire ended/error.
+    // Fail open rather than leaving the entire learning screen locked forever.
+    safetyTimer = setTimeout(() => {
+      if (token !== generation || phase !== 'speaking') return;
+      try { player.pause(); } catch (error) {}
+      fallback();
+    }, Math.max(30000, durationMs(message) + 10000));
+    try {
+      await player.play();
+      return token === generation;
+    } catch (error) {
+      if (token !== generation || error?.name === 'AbortError') return false;
+      return fallback();
+    }
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+    });
+  }
+  self.MentorVoice = {
+    play, stop, durationMs, files:Object.values(clips),
+    isBusy:() => busy,
+    onBusyChange(listener) {
+      onBusy = listener;
+      if (onBusy) onBusy(busy, phase);
+    }
+  };
 })();
