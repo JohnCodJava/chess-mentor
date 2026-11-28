@@ -192,8 +192,14 @@
         speech.voice = ru;
         speech.rate = .93;
         speech.onend = () => finished(token);
-        speech.onerror = () => { if (token === generation) signal(false, 'idle'); };
+        speech.onerror = () => { if (token === generation) finished(token); };
         signal(true, 'speaking');
+        // Some Android speech engines omit both completion and error callbacks.
+        safetyTimer = setTimeout(() => {
+          if (token !== generation || phase !== 'speaking') return;
+          self.speechSynthesis.cancel();
+          finished(token);
+        }, Math.max(30000, message.length * 240 + 12000));
         try { self.speechSynthesis.speak(speech); return true; }
         catch (error) { signal(false, 'idle'); }
       }
