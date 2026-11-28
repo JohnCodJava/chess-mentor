@@ -50,7 +50,7 @@
             <div class="board-topline"><span id="board-topline">Ход белых</span><span id="clock-indicator">Без спешки 🌿</span></div>
             <div class="board-frame">
               <div class="board" id="board" role="group" aria-label="Шахматная доска: белые снизу"></div>
-              <svg class="arrows" id="arrows" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><marker id="tip" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 4 2 L 0 4 z" fill="#ed9b29"/></marker></defs><line id="arrow-line" x1="0" y1="0" x2="0" y2="0" stroke="#ed9b29" stroke-width="1.1" stroke-linecap="round" marker-end="url(#tip)" style="display:none"/></svg>
+              <svg class="arrows" id="arrows" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><marker id="tip" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 4 2 L 0 4 z" fill="#ed9b29"/></marker><marker id="plan-pawn-tip" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 4 2 L 0 4 z" fill="#c17b16"/></marker><marker id="plan-bishop-tip" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 4 2 L 0 4 z" fill="#4777cb"/></marker></defs><g id="plan-guides"></g><line id="arrow-line" x1="0" y1="0" x2="0" y2="0" stroke="#ed9b29" stroke-width="1.1" stroke-linecap="round" marker-end="url(#tip)" style="display:none"/></svg>
             </div>
             <div class="board-bottomline"><span id="position-caption">Нажми на фигуру, затем на клетку</span><span class="mini-legend"><span class="legal-mark"></span> Возможный ход</span></div>
           </div>
@@ -91,6 +91,7 @@
   </div>
   <div class="modal-backdrop hidden" id="focus-modal" role="dialog" aria-modal="true" aria-labelledby="focus-title"><div class="focus-modal-card"><div class="focus-owl">🦉</div><h2 id="focus-title">Минутка внимания!</h2><p>Прежде чем ходить, найди угрозу соперника. Подумай: не останется ли фигура без защиты?</p><button class="primary-btn" id="focus-done">Подтвердить ход</button><button class="soft-btn" id="focus-back">Выбрать другой ход</button></div></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div id="voice-gate" class="voice-gate hidden" role="status" aria-live="polite" aria-hidden="true"><div class="voice-gate-card"><span aria-hidden="true" class="voice-gate-owl">🦉</span><strong>Филя говорит</strong><span data-voice-status>Послушай Филю до конца…</span></div></div>
   <script src="engine.js"></script>
   <script src="lessons.js"></script>
   <script src="plans.js"></script>
