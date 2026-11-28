@@ -1,13 +1,13 @@
 importScripts('./voice.js');
 const PREFIX = 'mentor:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'voice-gate-2';
+const CACHE = PREFIX + 'plan-guides-v3';
 const pieces = ['w','b'].flatMap(side => [...'kqrbnp'].map(type => './pieces/'+side+type+'.png'));
-const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./plans.js','./plan-menu.js','./plan-voice.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
+const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./plans.js','./plan-menu.js','./plan-guides.js','./plan-voice.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
 self.addEventListener('install', e => e.waitUntil((async()=>{
   const cache = await caches.open(CACHE);
   // A broken optional audio resource must not prevent a new version from installing.
   const essential=['./','./index.html','./styles.css','./engine.js','./lessons.js',
-    './plans.js','./plan-menu.js','./plan-voice.js','./app.js','./voice.js',
+    './plans.js','./plan-menu.js','./plan-guides.js','./plan-voice.js','./app.js','./voice.js',
     './manifest.webmanifest','./icon-192.png','./icon-512.png'];
   await cache.addAll(essential.map(path=>new Request(path,{cache:'reload'})));
   // Continue filling cache in small batches to avoid dozens of simultaneous MP3 requests on Android.
@@ -28,7 +28,21 @@ self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;
   e.respondWith((async()=>{
     const cache=await caches.open(CACHE);
-    const hit=await cache.match(e.request.url);
+    const requestUrl = new URL(e.request.url);
+    const isAppAsset = e.request.mode==='navigate' ||
+      /\.(?:html|js|css)$/.test(requestUrl.pathname);
+    if (isAppAsset) {
+      try {
+        const response=await fetch(new Request(e.request,{cache:'no-store'}));
+        if(response.ok) {
+          await cache.put(e.request,response.clone());
+          return response;
+        }
+      } catch (error) {}
+    }
+    // Cached offline assets are stored without the version query suffix.
+    let hit=await cache.match(e.request.url);
+    if(!hit && requestUrl.search) hit=await cache.match(requestUrl.origin+requestUrl.pathname);
     if(!hit)return fetch(e.request);
     const range=e.request.headers.get('range');
     if(!range)return hit;
