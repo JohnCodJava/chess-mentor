@@ -1,11 +1,23 @@
 importScripts('./voice.js');
 const PREFIX = 'mentor:' + self.registration.scope + ':';
-const CACHE = PREFIX + 'plans-1';
+const CACHE = PREFIX + 'voice-gate-2';
 const pieces = ['w','b'].flatMap(side => [...'kqrbnp'].map(type => './pieces/'+side+type+'.png'));
 const files = ['./','./index.html','./styles.css','./engine.js','./lessons.js','./plans.js','./plan-menu.js','./plan-voice.js','./app.js','./voice.js','./manifest.webmanifest','./icon-192.png','./icon-512.png',...pieces,...MentorVoice.files];
 self.addEventListener('install', e => e.waitUntil((async()=>{
   const cache = await caches.open(CACHE);
-  await cache.addAll(files.map(path => new Request(path,{cache:'reload'})));
+  // A broken optional audio resource must not prevent a new version from installing.
+  const essential=['./','./index.html','./styles.css','./engine.js','./lessons.js',
+    './plans.js','./plan-menu.js','./plan-voice.js','./app.js','./voice.js',
+    './manifest.webmanifest','./icon-192.png','./icon-512.png'];
+  await cache.addAll(essential.map(path=>new Request(path,{cache:'reload'})));
+  // Continue filling cache in small batches to avoid dozens of simultaneous MP3 requests on Android.
+  for(let i=0;i<files.length;i+=8){
+    const chunk=files.slice(i,i+8).filter(path=>!essential.includes(path));
+    await Promise.allSettled(chunk.map(async path=>{
+      const response=await fetch(new Request(path,{cache:'reload'}));
+      if(response.ok)await cache.put(path,response);
+    }));
+  }
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil((async()=>{
