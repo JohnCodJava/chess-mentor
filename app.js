@@ -11,6 +11,17 @@
   const state={mode:'tactic',planIndex:0,planStep:null,indices:{tactic:1,detective:1,knight:1},lessons:{},topic:'mate',engine:null,selected:null,knightSquare:'b1',knightMoves:0,knightTrail:[],lastMove:null,arrow:null,solved:false,busy:false,attemptsOnTask:0,hints:0,quickMistakes:0,focusPending:false,pendingMove:null,focusMove:null,voice:true,currentMessage:'',botTimer:null,noticeTimer:null,stats:restoreStats(),lastTaskStart:Date.now(),lastAttemptTime:0,taskVersion:0};
   try{state.voice=localStorage.getItem('chess-mentor-sound')!=='off';}catch{}
   function saveStats(){try{localStorage.setItem('chess-mentor-stats',JSON.stringify(state.stats));}catch{}}
+  const locked=()=>MentorVoice.isBusy();
+  MentorVoice.onBusyChange((busy,phase)=>{
+    const gate=document.getElementById('voice-gate');
+    if(!gate)return;
+    gate.classList.toggle('hidden',!busy);
+    gate.setAttribute('aria-hidden',busy?'false':'true');
+    gate.querySelector('[data-voice-status]').textContent=phase==='cooldown'
+      ?'Подожди ещё две секундочки…':'Послушай Филю до конца…';
+  });
+  document.addEventListener('keydown',e=>{if(locked()){e.preventDefault();e.stopImmediatePropagation();}},true);
+  document.addEventListener('click',e=>{if(locked()){e.preventDefault();e.stopImmediatePropagation();}},true);
   function announce(msg,speak=true){
     state.currentMessage=msg;
     $('coach-text').textContent=msg;
@@ -28,7 +39,7 @@
     return state.lessons[key] ||= Lessons.create(key);
   }
   function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>t.classList.remove('show'),2300);}
-  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.planStep=null;state.quickMistakes=0;state.focusPending=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
+  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.planStep=null;state.quickMistakes=0;state.focusPending=false;state.planGuide=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
     if(state.mode==='game'){state.engine=new ChessBoard();}
     else if(state.mode==='knight'){const t=task();state.engine=null;state.knightSquare=t.start;state.knightMoves=0;state.knightTrail=[t.start];}
     else if(task())state.engine=new ChessBoard(task().fen);
@@ -76,11 +87,13 @@
     if(state.engine&&state.engine.turn==='w'&&!state.solved&&!state.busy)return state.engine.legalMoves().filter(m=>sqName(m.from)===state.selected).map(m=>sqName(m.to));
     return [];
   }
-  function renderBoard(){const board=$('board');board.innerHTML='';const destinations=validDestinations();const arrow=state.arrow;
+  function renderBoard(){const board=$('board');const destinations=validDestinations();const arrow=state.arrow;
     const myKingSquare=state.engine?.kingSquare('w');const kingChecked=state.engine?.inCheck('w')&&myKingSquare>=0?sqName(myKingSquare):null;
     for(let i=0;i<64;i++){
       const r=Math.floor(i/8),c=i%8,square=sqName(i),p=sqPiece(square);
-      const btn=document.createElement('button');btn.type='button';btn.className='square '+((r+c)%2?'dark':'light');btn.dataset.square=square;
+      let btn=board.children[i];
+      if(!btn){btn=document.createElement('button');btn.type='button';btn.dataset.square=square;btn.addEventListener('click',()=>handleSquare(square));board.appendChild(btn);}
+      btn.className='square '+((r+c)%2?'dark':'light');
       btn.setAttribute('aria-label',`${square}${p?' — '+(p[0]==='w'?'белая ':'чёрная ')+pieceNames[p[1]]:''}`);
       if(state.mode==='plan'&&!state.solved&&!state.selected&&state.planStep?.opened?.includes(square))btn.classList.add('open-diagonal');
       if(state.selected===square)btn.classList.add('selected');
@@ -89,10 +102,23 @@
       if(state.lastMove&&(square===state.lastMove.from||square===state.lastMove.to))btn.classList.add(square===state.lastMove.from?'last-from':'last-to');
       if(arrow&&(square===arrow.from||square===arrow.to))btn.classList.add(square===arrow.from?'hint-from':'hint-to');
       if(kingChecked&&square===kingChecked)btn.classList.add('check-square');
-      if(p){const piece=document.createElement('img');piece.className='piece';piece.src='pieces/'+p+'.png';piece.alt='';piece.draggable=false;btn.appendChild(piece);}
-      if(c===0){const rlab=document.createElement('span');rlab.className='rank-label';rlab.textContent=8-r;btn.appendChild(rlab);}
-      if(r===7){const flab=document.createElement('span');flab.className='file-label';flab.textContent='abcdefgh'[c];btn.appendChild(flab);}
-      btn.addEventListener('click',()=>handleSquare(square));board.appendChild(btn);
+      if(p){let piece=btn.querySelector('.piece');if(!piece){piece=document.createElement('img');piece.className='piece';piece.alt='';piece.draggable=false;btn.appendChild(piece);}if(piece.dataset.code!==p){piece.src='pieces/'+p+'.png';piece.dataset.code=p;}}else btn.querySelector('.piece')?.remove();
+      if(c===0&&!btn.querySelector('.rank-label')){const rlab=document.createElement('span');rlab.className='rank-label';rlab.textContent=8-r;btn.appendChild(rlab);}
+      if(r===7&&!btn.querySelector('.file-label')){const flab=document.createElement('span');flab.className='file-label';flab.textContent='abcdefgh'[c];btn.appendChild(flab);}
+      if(state.mode==='plan'&&state.planGuide&&!state.planStep&&['d2','e2'].includes(square))btn.classList.add('plan-unblock-pawn');
+    }
+    const guide=$('plan-guides');guide.replaceChildren();
+    if(state.mode==='plan'&&state.planGuide&&!state.planStep){
+      const draw=(from,to,color,dash)=>{
+        const a=sqIndex(from),b=sqIndex(to),el=document.createElementNS('http://www.w3.org/2000/svg','line');
+        el.setAttribute('x1',(a%8+.5)*12.5);el.setAttribute('y1',(Math.floor(a/8)+.5)*12.5);
+        el.setAttribute('x2',(b%8+.5)*12.5);el.setAttribute('y2',(Math.floor(b/8)+.5)*12.5);
+        el.setAttribute('stroke',color);el.setAttribute('stroke-width',dash?'1.05':'1.4');
+        el.setAttribute('stroke-linecap','round');el.setAttribute('marker-end','url(#'+(dash?'plan-bishop-tip':'plan-pawn-tip')+')');
+        if(dash)el.setAttribute('stroke-dasharray','2.1 1.4');guide.appendChild(el);
+      };
+      draw('c1','g5','#4777cb',true);draw('f1','c4','#4777cb',true);
+      draw('d2','d4','#c17b16',false);draw('e2','e4','#c17b16',false);
     }
     const line=$('arrow-line');if(arrow){let [from,to]=[arrow.from,arrow.to].map(sqIndex);const x1=(from%8+.5)*12.5,y1=(Math.floor(from/8)+.5)*12.5,x2=(to%8+.5)*12.5,y2=(Math.floor(to/8)+.5)*12.5;line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.style.display='';}else line.style.display='none';
   }
@@ -138,7 +164,7 @@
       if(!state.stats.completed.includes(id))state.stats.completed.push(id);
     }
     state.solved=true;state.selected=null;state.arrow=null;recordAttempt(true);announce(msg);render();}
-  function handleSquare(square){if(state.busy||state.solved||state.mode==='parent')return;
+  function handleSquare(square){if(locked()||state.busy||state.solved||state.mode==='parent')return;
     if(state.mode==='detective'){if(sqPiece(square)?.[0]==='w'){if(square===task().target){state.arrow=null;completed(task().success);}else{recordAttempt(false);announce(state.attemptsOnTask===1?'Пока не она. Посмотри, по каким клеткам может ходить чёрная фигура.':task().hint2);render();}}else toast('Выбери белую фигуру');return;}
     if(state.mode==='knight'){if(!state.selected){if(square===state.knightSquare){state.selected=square;renderBoard();}else toast('Сначала нажми на коня');return;}
       if(square===state.selected){state.selected=null;renderBoard();return;}
@@ -162,6 +188,7 @@
   }
   function planMove(key,before){
     const step=task();
+    state.planGuide=false;
     const branch=step.branches?.[key];
     const trap=step.trap?.move===key?step.trap:null;
     if(step.answers.includes(key)&&!branch){completed(step.success);return;}
@@ -169,6 +196,7 @@
     if(branch)announce(step.success);else recordAttempt(false);
     render();
     if(!trap&&!branch){
+      if(Plans[state.planIndex].title==='Открой дорогу слону'&&!state.planStep)state.planGuide=true;
       announce(state.attemptsOnTask===1?step.hint1:step.hint2);
       state.botTimer=setTimeout(()=>{
         state.engine.load(before);state.busy=false;state.lastMove=null;render();
@@ -253,7 +281,7 @@
     }
     finishHumanMove();
   }
-  function explainHint(){if(state.solved){announce('Ты уже решила задачу! Выбери следующую.',true);return;}if(state.mode==='game'){
+  function explainHint(){if(locked())return;if(state.solved){announce('Ты уже решила задачу! Выбери следующую.',true);return;}if(state.mode==='game'){
       if(state.pendingMove){announce('Попробуй другой ход, чтобы не оставлять фигуру без защиты.');return;}
       if(state.engine.turn!=='w')return;
       if(state.engine.inCheck('w'))announce('Твой король под шахом. Найди безопасный ход королём, защиту или взятие атакующей фигуры.');
@@ -264,7 +292,12 @@
     else if(state.hints===2)announce(t.hint2);
     else{showMove();announce(t.hint2);}
   }
-  function showMove(){if(state.mode==='game'){
+  function showMove(){if(locked())return;
+    if(state.mode==='plan' && !state.planStep && Plans[state.planIndex].title==='Открой дорогу слону'){
+      state.planGuide=true;state.arrow=null;renderBoard();
+      announce('Присмотрись к двум пешкам перед королём и ферзём.');return;
+    }
+    if(state.mode==='game'){
       if(state.pendingMove){state.arrow={from:state.pendingMove.from,to:state.pendingMove.to};announce('Это ход, после которого твою фигуру могут взять. Попробуй найти безопаснее.');renderBoard();return;}
       const options=state.engine?.legalMoves()||[];const safer=options.find(m=>!m.capture&&['n','b'].includes(state.engine.get(sqName(m.from))?.[1]))||options[0];
       if(safer){state.arrow={from:sqName(safer.from),to:sqName(safer.to)};announce('Это один из возможных ходов. Важно проверить ответ соперника.');renderBoard();}return;
