@@ -8,7 +8,7 @@
   <link rel="icon" href="icon-192.png" type="image/png">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Шахматный наставник — учимся думать и побеждать</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body data-mode="tactic">
   <div class="app">
@@ -18,7 +18,7 @@
         <span><strong>Шахматный наставник</strong><small>Думай. Замечай. Побеждай.</small></span>
       </a>
       <div class="header-tools">
-        <span id="app-version" class="app-version" title="Версия приложения">v0.3 • 28.11</span><span class="star-count" title="Выполненных заданий">✦ <span id="star-count">0</span></span>
+        <span id="app-version" class="app-version" title="Версия приложения">v0.4 • 28.11</span><span class="star-count" title="Выполненных заданий">✦ <span id="star-count">0</span></span>
         <button class="icon-btn" id="sound-btn" title="Включить или выключить голос" aria-label="Выключить голос" aria-pressed="true">🔊</button>
       </div>
     </header>
@@ -47,6 +47,9 @@
             <div class="lesson-tools"><button type="button" hidden id="plan-list-btn">Все уроки</button><label id="topic-label"><span class="visually-hidden">Тема заданий</span><select id="topic"><option value="mate">Мат в один</option><option value="fork">Вилка</option><option value="save">Защита</option><option value="castle">Рокировка</option></select></label><div class="lesson-chip"><span class="chip-dot"></span><span id="task-counter">№ 1</span></div></div>
           </div>
           <div class="board-card">
+            <div id="voice-gate" class="voice-gate hidden" role="status" aria-live="polite" aria-hidden="true">
+              <div class="voice-gate-card"><span aria-hidden="true" class="voice-gate-owl">🦉</span><strong>Филя говорит</strong><span data-voice-status>Послушай Филю до конца…</span></div>
+            </div>
             <div class="board-topline"><span id="board-topline">Ход белых</span><span id="clock-indicator">Без спешки 🌿</span></div>
             <div class="board-frame">
               <div class="board" id="board" role="group" aria-label="Шахматная доска: белые снизу"></div>
@@ -91,14 +94,14 @@
   </div>
   <div class="modal-backdrop hidden" id="focus-modal" role="dialog" aria-modal="true" aria-labelledby="focus-title"><div class="focus-modal-card"><div class="focus-owl">🦉</div><h2 id="focus-title">Минутка внимания!</h2><p>Прежде чем ходить, найди угрозу соперника. Подумай: не останется ли фигура без защиты?</p><button class="primary-btn" id="focus-done">Подтвердить ход</button><button class="soft-btn" id="focus-back">Выбрать другой ход</button></div></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <div id="voice-gate" class="voice-gate hidden" role="status" aria-live="polite" aria-hidden="true"><div class="voice-gate-card"><span aria-hidden="true" class="voice-gate-owl">🦉</span><strong>Филя говорит</strong><span data-voice-status>Послушай Филю до конца…</span></div></div>
-  <script src="engine.js?v=3"></script>
-  <script src="lessons.js?v=3"></script>
-  <script src="plans.js?v=3"></script>
-  <script src="plan-guides.js?v=3"></script>
-  <script src="plan-menu.js?v=3"></script>
-  <script src="plan-voice.js?v=3"></script>
-  <script src="voice.js?v=3"></script>
-  <script src="app.js?v=3"></script>
+  <div id="voice-input-shield" class="voice-input-shield hidden" aria-hidden="true"></div>
+  <script src="engine.js?v=4"></script>
+  <script src="lessons.js?v=4"></script>
+  <script src="plans.js?v=4"></script>
+  <script src="plan-guides.js?v=4"></script>
+  <script src="plan-menu.js?v=4"></script>
+  <script src="plan-voice.js?v=4"></script>
+  <script src="voice.js?v=4"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
