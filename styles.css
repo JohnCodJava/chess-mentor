@@ -120,3 +120,31 @@ body[data-mode="plan"] .lesson-heading>div:first-child{min-width:0}
 .app-version{font-size:11px;font-weight:800;color:#55715f;white-space:nowrap;letter-spacing:.1px}
 @media(max-width:680px){.app-version{font-size:10px}.header-tools{gap:4px}}
 @media(max-width:360px){.app-version{font-size:9px}}
+
+/* v0.4: keep the complete chessboard visible during narration. */
+.voice-gate{
+  position:relative;inset:auto;z-index:auto;display:block;
+  padding:0;margin:0 0 9px;background:transparent;
+  touch-action:auto;overscroll-behavior:auto;
+}
+.voice-gate.hidden{display:none!important}
+.voice-gate-card{
+  width:100%;padding:8px 12px;border-radius:12px;box-shadow:none;
+  background:#e5f2e9;border:1px solid #bddcc8;
+  display:flex;flex-direction:row;align-items:center;justify-content:center;
+  gap:9px;text-align:left;color:#23553a;font-size:12px;min-height:44px;
+}
+.voice-gate-owl{font-size:23px;line-height:1}
+.voice-gate-card strong{font-size:13px;white-space:nowrap}
+.voice-gate-card [data-voice-status]{font-size:12px}
+.voice-input-shield{
+  position:fixed;inset:0;z-index:900;background:transparent;
+  display:block;touch-action:none;overscroll-behavior:contain;
+}
+.voice-input-shield.hidden{display:none!important}
+@media(max-width:680px){
+  .voice-gate{margin-bottom:6px}
+  .voice-gate-card{padding:7px 8px;gap:6px;min-height:40px}
+  .voice-gate-card strong{font-size:12px}
+  .voice-gate-card [data-voice-status]{font-size:11px}
+}

@@ -17,6 +17,8 @@
     if(!gate)return;
     gate.classList.toggle('hidden',!busy);
     gate.setAttribute('aria-hidden',busy?'false':'true');
+    const shield=document.getElementById('voice-input-shield');
+    if(shield)shield.classList.toggle('hidden',!busy);
     gate.querySelector('[data-voice-status]').textContent=phase==='cooldown'
       ?'Подожди ещё две секундочки…':'Послушай Филю до конца…';
   });
@@ -344,6 +346,6 @@
   }
   setupEvents();resetCurrent(false);
   const version=document.getElementById('app-version');
-  if(version)version.textContent='v0.3 • 28.11';
+  if(version)version.textContent='v0.4 • 28.11';
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
