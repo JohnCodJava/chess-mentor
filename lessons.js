@@ -97,14 +97,22 @@ window.Lessons = (() => {
   try {recent=JSON.parse(localStorage.getItem('mentor-recent')||'[]');if(!Array.isArray(recent))recent=[];}catch{}
   const build={mate,fork,save:()=>detective(true),castle,detective:()=>detective(false),knight};
   function create(topic) {
-    for(;;){
-      const t=build[topic](); if(!t)continue;
+    if(!build[topic])throw new Error('Неизвестный тип шахматной задачи: '+topic);
+    let fallback=null;
+    // Some exercises (e.g. castling) have only two variants. Never spin forever
+    // when the recent-exercise history already contains all possible variants.
+    for(let attempts=0;attempts<160;attempts++){
+      const t=build[topic]();
+      if(!t)continue;
       const id=topic+'|'+(t.fen||t.start+t.goal);
+      fallback ||= {...t,id};
       if(recent.includes(id))continue;
       recent=[...recent.slice(-255),id];
       try{localStorage.setItem('mentor-recent',JSON.stringify(recent));}catch{}
       return {...t,id};
     }
+    if(fallback)return fallback; // Reuse a task rather than freezing the entire tablet.
+    throw new Error('Не удалось создать шахматную задачу: '+topic);
   }
   return {create,route};
 })();
