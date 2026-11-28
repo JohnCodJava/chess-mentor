@@ -40,7 +40,9 @@ self.addEventListener('fetch',e=>{
         }
       } catch (error) {}
     }
-    const hit=await cache.match(e.request.url);
+    // Cached offline assets are stored without the version query suffix.
+    let hit=await cache.match(e.request.url);
+    if(!hit && requestUrl.search) hit=await cache.match(requestUrl.origin+requestUrl.pathname);
     if(!hit)return fetch(e.request);
     const range=e.request.headers.get('range');
     if(!range)return hit;
