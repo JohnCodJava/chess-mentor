@@ -8,7 +8,7 @@
   const modes={plan:{eyebrow:'ПЛАНЫ НА ПАРТИЮ'},tactic:{eyebrow:'УЧИМСЯ НАХОДИТЬ ХОД',counter:'ЗАДАНИЕ'},detective:{eyebrow:'СМОТРИ ВНИМАТЕЛЬНО',counter:'РАССЛЕДОВАНИЕ'},knight:{eyebrow:'УПРАЖНЕНИЯ С ФИГУРАМИ',counter:'МАРШРУТ'},game:{eyebrow:'ПАРТИЯ С ТРЕНЕРОМ',counter:'ИГРА'},parent:{eyebrow:'РОДИТЕЛЬСКАЯ ПАНЕЛЬ',counter:'ПРОГРЕСС'}};
   const initialStats=()=>({solved:0,attempts:0,errors:0,streak:0,bestStreak:0,completed:[],topics:{}});
   function restoreStats(){try{const data=JSON.parse(localStorage.getItem('chess-mentor-stats')||'null');return data?{...initialStats(),...data,completed:Array.isArray(data.completed)?data.completed:[],topics:data.topics||{}}:initialStats();}catch{return initialStats();}}
-  const state={mode:'tactic',planIndex:0,planStep:null,indices:{tactic:1,detective:1,knight:1},lessons:{},topic:'mate',engine:null,selected:null,knightSquare:'b1',knightMoves:0,knightTrail:[],lastMove:null,arrow:null,solved:false,busy:false,attemptsOnTask:0,hints:0,quickMistakes:0,focusPending:false,pendingMove:null,focusMove:null,voice:true,currentMessage:'',botTimer:null,noticeTimer:null,stats:restoreStats(),lastTaskStart:Date.now(),lastAttemptTime:0,taskVersion:0};
+  const state={mode:'tactic',planIndex:0,planStep:null,planBranch:null,indices:{tactic:1,detective:1,knight:1},lessons:{},topic:'mate',engine:null,selected:null,knightSquare:'b1',knightMoves:0,knightTrail:[],lastMove:null,arrow:null,solved:false,busy:false,attemptsOnTask:0,hints:0,quickMistakes:0,focusPending:false,pendingMove:null,focusMove:null,voice:true,currentMessage:'',botTimer:null,noticeTimer:null,stats:restoreStats(),lastTaskStart:Date.now(),lastAttemptTime:0,taskVersion:0};
   try{state.voice=localStorage.getItem('chess-mentor-sound')!=='off';}catch{}
   function saveStats(){try{localStorage.setItem('chess-mentor-stats',JSON.stringify(state.stats));}catch{}}
   const locked=()=>MentorVoice.isBusy();
@@ -39,7 +39,7 @@
     return state.lessons[key] ||= Lessons.create(key);
   }
   function toast(text){const t=$('toast');t.textContent=text;t.classList.add('show');clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>t.classList.remove('show'),2300);}
-  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.planStep=null;state.quickMistakes=0;state.focusPending=false;state.planGuide=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
+  function resetCurrent(shouldSpeak=true){clearTimeout(state.botTimer);state.taskVersion++;state.planStep=null;state.planBranch=null;state.quickMistakes=0;state.focusPending=false;state.planGuide=false;$('focus-modal').classList.add('hidden');state.selected=null;state.lastMove=null;state.arrow=null;state.solved=false;state.busy=false;state.attemptsOnTask=0;state.hints=0;state.pendingMove=null;state.focusMove=null;state.lastTaskStart=Date.now();state.lastAttemptTime=0;
     if(state.mode==='game'){state.engine=new ChessBoard();}
     else if(state.mode==='knight'){const t=task();state.engine=null;state.knightSquare=t.start;state.knightMoves=0;state.knightTrail=[t.start];}
     else if(task())state.engine=new ChessBoard(task().fen);
@@ -88,6 +88,8 @@
     return [];
   }
   function renderBoard(){const board=$('board');const destinations=validDestinations();const arrow=state.arrow;
+    const planGeometry=state.mode==='plan' && !state.solved && !state.busy
+      ? PlanGuides.forStep(state.planIndex,state.planBranch,task()):null;
     const myKingSquare=state.engine?.kingSquare('w');const kingChecked=state.engine?.inCheck('w')&&myKingSquare>=0?sqName(myKingSquare):null;
     for(let i=0;i<64;i++){
       const r=Math.floor(i/8),c=i%8,square=sqName(i),p=sqPiece(square);
@@ -105,20 +107,28 @@
       if(p){let piece=btn.querySelector('.piece');if(!piece){piece=document.createElement('img');piece.className='piece';piece.alt='';piece.draggable=false;btn.appendChild(piece);}if(piece.dataset.code!==p){piece.src='pieces/'+p+'.png';piece.dataset.code=p;}}else btn.querySelector('.piece')?.remove();
       if(c===0&&!btn.querySelector('.rank-label')){const rlab=document.createElement('span');rlab.className='rank-label';rlab.textContent=8-r;btn.appendChild(rlab);}
       if(r===7&&!btn.querySelector('.file-label')){const flab=document.createElement('span');flab.className='file-label';flab.textContent='abcdefgh'[c];btn.appendChild(flab);}
-      if(state.mode==='plan'&&state.planGuide&&!state.planStep&&['d2','e2'].includes(square))btn.classList.add('plan-unblock-pawn');
+      if(planGeometry){
+        if(planGeometry.focus.includes(square))btn.classList.add('plan-focus');
+        if(planGeometry.origins.includes(square))btn.classList.add('plan-origin');
+        if((state.planGuide||state.hints>=2||state.attemptsOnTask>0)&&planGeometry.destinations.includes(square))
+          btn.classList.add('plan-destination');
+      }
     }
     const guide=$('plan-guides');guide.replaceChildren();
-    if(state.mode==='plan'&&state.planGuide&&!state.planStep){
-      const draw=(from,to,color,dash)=>{
+    if(planGeometry){
+      const showAnswers=state.planGuide||state.hints>=2||state.attemptsOnTask>0;
+      const draw=(from,to,type)=>{
         const a=sqIndex(from),b=sqIndex(to),el=document.createElementNS('http://www.w3.org/2000/svg','line');
         el.setAttribute('x1',(a%8+.5)*12.5);el.setAttribute('y1',(Math.floor(a/8)+.5)*12.5);
         el.setAttribute('x2',(b%8+.5)*12.5);el.setAttribute('y2',(Math.floor(b/8)+.5)*12.5);
-        el.setAttribute('stroke',color);el.setAttribute('stroke-width',dash?'1.05':'1.4');
-        el.setAttribute('stroke-linecap','round');el.setAttribute('marker-end','url(#'+(dash?'plan-bishop-tip':'plan-pawn-tip')+')');
-        if(dash)el.setAttribute('stroke-dasharray','2.1 1.4');guide.appendChild(el);
+        const color=({path:'#4777cb',support:'#287c57',danger:'#be5555',answer:'#cf8915'})[type]||'#4777cb';
+        el.setAttribute('stroke',color);el.setAttribute('stroke-width',type==='answer'?'1.65':'1.12');
+        el.setAttribute('stroke-linecap','round');el.setAttribute('marker-end','url(#'+(type==='answer'?'plan-pawn-tip':'plan-bishop-tip')+')');
+        if(type!=='answer')el.setAttribute('stroke-dasharray','2.1 1.4');
+        guide.appendChild(el);
       };
-      draw('c1','g5','#4777cb',true);draw('f1','c4','#4777cb',true);
-      draw('d2','d4','#c17b16',false);draw('e2','e4','#c17b16',false);
+      for(const [from,to,type] of planGeometry.arrows)
+        if(type!=='answer'||showAnswers)draw(from,to,type);
     }
     const line=$('arrow-line');if(arrow){let [from,to]=[arrow.from,arrow.to].map(sqIndex);const x1=(from%8+.5)*12.5,y1=(Math.floor(from/8)+.5)*12.5,x2=(to%8+.5)*12.5,y2=(Math.floor(to/8)+.5)*12.5;line.setAttribute('x1',x1);line.setAttribute('y1',y1);line.setAttribute('x2',x2);line.setAttribute('y2',y2);line.style.display='';}else line.style.display='none';
   }
@@ -196,7 +206,7 @@
     if(branch)announce(step.success);else recordAttempt(false);
     render();
     if(!trap&&!branch){
-      if(Plans[state.planIndex].title==='Открой дорогу слону'&&!state.planStep)state.planGuide=true;
+      state.planGuide=true;
       announce(state.attemptsOnTask===1?step.hint1:step.hint2);
       state.botTimer=setTimeout(()=>{
         state.engine.load(before);state.busy=false;state.lastMove=null;render();
@@ -208,6 +218,9 @@
       state.lastMove=scriptedMove(next.reply);
       if(branch){
         state.planStep=branch;
+        state.planBranch=key;
+        state.planGuide=false;
+        state.arrow=null;
         state.busy=false;state.hints=0;state.attemptsOnTask=0;
         announce(branch.desc);render();return;
       }
@@ -288,22 +301,20 @@
       else announce('Смотри на угрозы соперника. Можно ли поставить шах, выгодно взять фигуру или напасть на неё?');return;
     }
     const t=task();state.hints++;
-    if(state.hints===1)announce(t.hint1);
-    else if(state.hints===2)announce(t.hint2);
+    if(state.hints===1){announce(t.hint1);renderBoard();}
+    else if(state.hints===2){announce(t.hint2);renderBoard();}
     else{showMove();announce(t.hint2);}
   }
   function showMove(){if(locked())return;
-    if(state.mode==='plan' && !state.planStep && Plans[state.planIndex].title==='Открой дорогу слону'){
-      state.planGuide=true;state.arrow=null;renderBoard();
-      announce('Присмотрись к двум пешкам перед королём и ферзём.');return;
-    }
     if(state.mode==='game'){
       if(state.pendingMove){state.arrow={from:state.pendingMove.from,to:state.pendingMove.to};announce('Это ход, после которого твою фигуру могут взять. Попробуй найти безопаснее.');renderBoard();return;}
       const options=state.engine?.legalMoves()||[];const safer=options.find(m=>!m.capture&&['n','b'].includes(state.engine.get(sqName(m.from))?.[1]))||options[0];
       if(safer){state.arrow={from:sqName(safer.from),to:sqName(safer.to)};announce('Это один из возможных ходов. Важно проверить ответ соперника.');renderBoard();}return;
     }
     const t=task();if(!t||state.solved)return;
-    if(state.mode==='plan'){const move=t.answers[0];state.arrow={from:move.slice(0,2),to:move.slice(2,4)};announce(t.hint2);}
+    if(state.mode==='plan'){
+      state.planGuide=true;state.arrow=null;announce(t.hint2);
+    }
     else if(state.mode==='detective'){state.arrow={from:t.target,to:t.target};announce('Посмотри на выделенную клетку.');}
     else if(state.mode==='knight'){
       const next=Lessons.route(state.knightSquare,t.goal)[1];
@@ -332,5 +343,7 @@
     });
   }
   setupEvents();resetCurrent(false);
+  const version=document.getElementById('app-version');
+  if(version)version.textContent='v0.3 • 28.11';
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 })();
